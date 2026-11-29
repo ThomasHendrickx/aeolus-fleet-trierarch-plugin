@@ -2,7 +2,7 @@
  * Sets the version on this repository's published packages and pins their
  * dependencies on each other to exactly that version, because they are
  * released together. A dependency on another train's package, such as
- * @aeolus-fleet/common or @aeolus-fleet/core, keeps its range: that train has
+ * @aeolus-fleet/common or @aeolus-fleet/core, keeps its dependency spec: that train has
  * a version of its own (decision 0049). The exports lose the
  * @aeolus-fleet/source condition: it points into src, which the tarball does
  * not ship (aeolus-fleet#968). Used by the release and candidate workflows and

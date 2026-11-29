@@ -331,6 +331,20 @@ describe("a pass of the trierarch plugin's assignment", () => {
     expect(assignedTo(SCOUT)).toBe(MAC);
   });
 
+  it('places a request when a trierarch reports offered MCP servers that are not signed in', async () => {
+    const harnesses = DETAILS.harnesses.map((offer) => ({
+      ...offer,
+      mcpServers: ['company-graph', 'project-docs'],
+      mcpServersNotSignedIn: ['company-graph'],
+    }));
+    aTrierarch(MAC, { details: { ...DETAILS, harnesses } });
+    aRequest(SCOUT);
+
+    await pass();
+
+    expect(assignedTo(SCOUT)).toBe(MAC);
+  });
+
   it('claims a request at the settings version the pass read (aeolus-fleet #2084)', async () => {
     aTrierarch(MAC);
     aRequest(SCOUT, { settingsVersion: 3 });
