@@ -57,7 +57,7 @@ describe('setVersion', () => {
 
     setVersion(copy, '0.28.0');
 
-    expect(pinned.dependencies?.['@aeolus-fleet/common']).toBeDefined();
+    expect(pinned.dependencies?.['@aeolus-fleet/common']).toBe('0.49.0');
     expect(pinned.devDependencies?.['@aeolus-fleet/core']).toMatch(/^\^\d/);
     expect(manifest('trierarch-plugin').dependencies?.['@aeolus-fleet/common']).toBe(pinned.dependencies?.['@aeolus-fleet/common']);
     expect(manifest('trierarch-plugin').devDependencies?.['@aeolus-fleet/core']).toBe(pinned.devDependencies?.['@aeolus-fleet/core']);
