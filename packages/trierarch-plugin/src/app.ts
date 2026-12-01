@@ -43,6 +43,7 @@ import { createIsServed } from './core/installation/served.js';
 import { createSetFleetEnabled } from './core/installation/set-fleet-enabled.js';
 import type { ReadAssignmentGuard } from './core/assignment/ports.js';
 import { createAssignCrews, type AssignOutcome } from './core/assignment/assign-crews.js';
+import { createResendGuardRules } from './core/assignment/resend-guard-rules.js';
 import { createLabelMachines } from './core/machines/label-machines.js';
 import { createCheckCrewSettings } from './core/assignment/check-crew-settings.js';
 import { createTellCrewRequestReasons } from './core/assignment/tell-crew-request-reasons.js';
@@ -326,6 +327,18 @@ export function createTrierarchPluginApp(options: {
       }
     }
   };
+  // The version each trierarch was last sent its ships' pinned rules at; a restart sends them to every trierarch again (#125).
+  const resentGuardRules = new Map<ShipId, string>();
+  const resendGuardRules = createResendGuardRules({ door, connections, guardAssignments: guardStore, readGuard, keys: randomIdempotencyKeys, clock, silentAfterMs, resent: resentGuardRules });
+  /** Sends each ship's pinned guard rules with the grace period again to a trierarch that reconnects or reports a new version (#125); a refusal is logged and the pass goes on. */
+  const resendGuardRulesOnce = async (fleetId: FleetId): Promise<void> => {
+    const resent = await resendGuardRules(fleetId);
+    if (!resent.isOk) {
+      server.log.warn({ fleet: fleetId, refusal: resent.error }, 'sending the guard rules again refused; the next pass tries again');
+    } else if (resent.value.resent > 0) {
+      server.log.info({ fleet: fleetId, ...resent.value }, 'guard rules sent again with the grace period');
+    }
+  };
   const takeMcpConfigurationMessage = createTakeMcpConfigurationMessage({ configurations: mcpConfigurations, deliveries: mcpDeliveries });
   /** Sends each trierarch the trusted repositories once (aeolus-fleet#384); a refusal is logged and the pass goes on. */
   const shareOnce = async (fleetId: FleetId): Promise<void> => {
@@ -357,6 +370,7 @@ export function createTrierarchPluginApp(options: {
       await declareScopesOnce(crew.fleetId);
       await shareOnce(crew.fleetId);
       await distributeOnce(crew.fleetId);
+      await resendGuardRulesOnce(crew.fleetId);
       const assigned = await assignCrews(crew.fleetId);
       await tellReasonsOnce(crew.fleetId);
       await tellOnce(crew.fleetId);
