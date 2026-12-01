@@ -35,6 +35,7 @@ export function guardCatalogue(input: { configuration: GuardConfiguration; snaps
         repository, folder, access, readCommit: input.snapshots.find((snapshot) => snapshot.repository === repository && snapshot.folder === folder)?.commit ?? null,
       })),
       floor: [...input.configuration.floor],
+      oversightGraceSeconds: input.configuration.oversightGraceSeconds,
       sets: definitions.map(({ name, repository, commit, file, rules }) => ({
         name, repository, commit, file,
         rulesCount: (rules.commands?.allow?.length ?? 0) + (rules.commands?.deny?.length ?? 0)

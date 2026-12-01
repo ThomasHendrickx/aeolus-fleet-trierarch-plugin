@@ -435,11 +435,12 @@ describe('guard configuration through the console router', () => {
     secrets: ['org/policy'],
     secretValues: { 'org/policy': 'a-synthetic-test-value' },
     floor: ['required'],
+    oversightGraceSeconds: 600,
   };
 
   it('reads guard metadata with fleet:read without requiring an Origin', async () => {
     await expect(caller({ kind: 'viewer', scopes: VIEWER }).guard.get()).resolves.toEqual({
-      version: 0, repositories: [], sets: [], errors: [], conflicts: [], floor: [],
+      version: 0, repositories: [], sets: [], errors: [], conflicts: [], floor: [], oversightGraceSeconds: 900,
     });
   });
 
@@ -451,8 +452,13 @@ describe('guard configuration through the console router', () => {
     const guard = caller({ scopes: ['fleet:read', 'trierarch:guard'], origin: CONSOLE_ORIGIN }).guard;
     await expect(guard.replace(replacement)).resolves.toMatchObject({ version: 1 });
     await expect(guard.get()).resolves.toEqual({
-      version: 1, repositories: replacement.repositories.map((repository) => ({ ...repository, readCommit: null })), floor: ['required'], sets: [], errors: [], conflicts: [],
+      version: 1, repositories: replacement.repositories.map((repository) => ({ ...repository, readCommit: null })), floor: ['required'], oversightGraceSeconds: 600, sets: [], errors: [], conflicts: [],
     });
+  });
+
+  it.each([29, 86401, 90.5])('refuses a grace period of %s seconds as a bad request', async (oversightGraceSeconds) => {
+    const guard = caller({ scopes: ['trierarch:guard'], origin: CONSOLE_ORIGIN }).guard;
+    await expect(refusalOf(guard.replace({ ...replacement, oversightGraceSeconds }))).resolves.toBe('BAD_REQUEST');
   });
 
   it('forbids replacing guard configuration with fleet:manage alone', async () => {

@@ -8,7 +8,7 @@ function setup(responses: readonly unknown[]) {
   const requests: { url: string; authorization: string | null }[] = [];
   let index = 0;
   const source = createGithubGuardSource({
-    configurations: { readConfiguration: () => Promise.resolve({ version: 1, repositories: [repository], floor: [], secrets: [{ name: 'fleet/rules', value: 'test-token' }] }) },
+    configurations: { readConfiguration: () => Promise.resolve({ version: 1, repositories: [repository], floor: [], oversightGraceSeconds: 900, secrets: [{ name: 'fleet/rules', value: 'test-token' }] }) },
     fetch: (input, init) => {
       requests.push({ url: input instanceof Request ? input.url : input.toString(), authorization: new Headers(init?.headers).get('authorization') });
       const response = responses[index++];

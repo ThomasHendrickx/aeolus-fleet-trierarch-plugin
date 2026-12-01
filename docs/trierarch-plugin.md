@@ -13,7 +13,7 @@ What lives in core: the product and its language in aeolus-fleet's [blueprint](h
 
 ## Guard configuration and catalogue
 
-Each fleet has one guard configuration, initially version 0 with no repositories or floor. A whole replacement advances its version by one. Concurrent writers of the same expected version cannot both save. Repository tokens are service-readable credentials stored in `guard_secrets`. They are write-only at the API and never sent to a trierarch.
+Each fleet has one guard configuration, initially version 0 with no repositories or floor and an oversight grace period of 900 seconds. A whole replacement advances its version by one. Concurrent writers of the same expected version cannot both save. Repository tokens are service-readable credentials stored in `guard_secrets`. They are write-only at the API and never sent to a trierarch.
 
 ### Console API
 
@@ -27,10 +27,11 @@ The plugin's tRPC router authenticates the forwarded console session and uses it
   errors: { repository: string; file?: string; reason: string }[];
   conflicts: { name: string; repositories: string[] }[];
   floor: string[];
+  oversightGraceSeconds: number;
 }
 ```
 
-Each repository’s `readCommit` is its last complete read, or null before its first complete read. Each set’s `rulesCount` counts each entry in commands allow and deny, git deny, write paths allow and deny, and tools allow and deny once; a command and its arguments count as one entry. Only valid, non-conflicting sets are offered. The floor retains configured names even when unavailable. Repository errors omit `file`. No answer includes tokens, credentials or rules. The console forwards this through `GET /api/trierarch-plugin/guard.get`.
+Each repository’s `readCommit` is its last complete read, or null before its first complete read. Each set’s `rulesCount` counts each entry in commands allow and deny, git deny, write paths allow and deny, and tools allow and deny once; a command and its arguments count as one entry. Only valid, non-conflicting sets are offered. The floor retains configured names even when unavailable. `oversightGraceSeconds` is the fleet's one oversight grace period: how long a trierarch may be out of reach of the fleet before it refuses the calls of ships with rules (guard design 7.6). Repository errors omit `file`. No answer includes tokens, credentials or rules. The console forwards this through `GET /api/trierarch-plugin/guard.get`.
 
 `POST /trpc/guard.replace` requires `trierarch:guard` and the console's forwarded Origin. Its input follows MCP replacement field names:
 
@@ -39,12 +40,13 @@ Each repository’s `readCommit` is its last complete read, or null before its f
   expectedVersion: number;
   repositories: { repository: string; folder: string; access: 'public' | 'private' }[];
   floor: string[];
+  oversightGraceSeconds: number; // whole seconds, 30 to 86400
   secrets: string[];
   secretValues: Record<string, string>;
 }
 ```
 
-`repository` is `owner/name`. Each private repository appears in `secrets` under that repository name. `secretValues` supplies its initial or replacement read token; omitting the value retains the stored token. A private repository without either is refused. A public or removed repository retains no token. Success answers `{ version }`; a stale version is a conflict. A successful replacement reads each newly added repository once; changes to the floor or existing repositories do not update their stored copies.
+`repository` is `owner/name`. Each private repository appears in `secrets` under that repository name. `secretValues` supplies its initial or replacement read token; omitting the value retains the stored token. A private repository without either is refused. A public or removed repository retains no token. Success answers `{ version }`; a stale version is a conflict. A grace period outside 30 to 86400 whole seconds is refused as invalid. A successful replacement reads each newly added repository once; changes to the floor or existing repositories do not update their stored copies.
 
 `POST /trpc/guard.update` requires `trierarch:guard` and the console's forwarded Origin. Its input is `{ repository?: string }`: omit `repository` to update all configured repositories. An unknown repository is refused with `NOT_FOUND`. The answer has the same shape as `guard.get`, with repository read failures in `errors`. Each repository updates independently; a failed read keeps its stored snapshot and reports a safe reason. Invalid files remain per-file errors.
 

@@ -1,5 +1,6 @@
 import { trierarchGuardRulesMessageSchema, type ShipId, type TrierarchReportDetails } from '@aeolus-fleet/common';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 import { FLEET_ID, OTHER_ASSIGNEE, SHIP_ID, fakePluginFleet, memoryConnectionStore } from '../../../test/support/connection-fakes.js';
 import { memoryMcpConfigurations } from '../../../test/support/memory-mcp-configurations.js';
@@ -36,7 +37,10 @@ let configurations: ReturnType<typeof memoryMcpConfigurations>;
 let deliveries: ReturnType<typeof memoryMcpDeliveries>;
 const BASE: GuardRuleDefinition = { name: 'base', repository: 'fleet/rules', commit: 'a'.repeat(40), file: 'base.yaml', rules: { git: { deny: ['push'] } } };
 const CHOSEN: GuardRuleDefinition = { name: 'chosen', repository: 'fleet/rules', commit: 'b'.repeat(40), file: 'chosen.yaml', rules: { tools: { deny: ['web'] } } };
+/** The message as the trierarch is to read it: common's schema, taking the grace period the plugin adds. */
+const rulesMessageSchema = trierarchGuardRulesMessageSchema.extend({ oversightGraceSeconds: z.int() });
 let floor: string[];
+let oversightGraceSeconds: number;
 let isReadFailed: boolean;
 let definitions: GuardRuleDefinition[];
 let pinned: Map<string, readonly ResolvedGuardSet[]>;
@@ -45,6 +49,7 @@ let attempts: Map<string, string>;
 beforeEach(async () => {
   isReadFailed = false;
   floor = [];
+  oversightGraceSeconds = 900;
   definitions = [];
   pinned = new Map();
   attempts = new Map();
@@ -80,7 +85,7 @@ function aRequest(shipId: ShipId, at: { status?: 'awaitingCrew' | 'crewed'; assi
 
 const assignedTo = (shipId: ShipId) => fleet.state.ships.find((ship) => ship.shipId === shipId)?.crewRequest?.assignedTo;
 
-const readGuard: ReadAssignmentGuard = () => Promise.resolve({ floor, definitions, isReadFailed });
+const readGuard: ReadAssignmentGuard = () => Promise.resolve({ floor, oversightGraceSeconds, definitions, isReadFailed });
 const guardAssignments: GuardAssignments = {
   readPinnedFor: (fleetId, requests) => {
     const results = new Map<ShipId, readonly ResolvedGuardSet[]>();
@@ -127,7 +132,7 @@ describe('guard rules delivery', () => {
       expect(fleet.state.sent).toEqual([expect.objectContaining({
         shipId: MAC,
         contentType: 'application/vnd.aeolus.trierarch.guard-rules+json',
-        payload: JSON.stringify({ fleetId: FLEET_ID, pluginShipId: SHIP_ID, shipId: SCOUT, settingsVersion: 1, sets: [] }),
+        payload: JSON.stringify({ fleetId: FLEET_ID, pluginShipId: SHIP_ID, shipId: SCOUT, settingsVersion: 1, sets: [], oversightGraceSeconds: 900 }),
       })]);
       return claim(token, input);
     };
@@ -149,13 +154,24 @@ describe('guard rules delivery', () => {
     expect(assignedTo(SCOUT)).toBe(LINUX);
     const [message] = fleet.state.sent;
     expect(message?.shipId).toBe(LINUX);
-    expect(trierarchGuardRulesMessageSchema.parse(JSON.parse(message?.payload ?? '{}'))).toEqual({
+    expect(rulesMessageSchema.parse(JSON.parse(message?.payload ?? '{}'))).toEqual({
       fleetId: FLEET_ID,
       pluginShipId: SHIP_ID,
       shipId: SCOUT,
       settingsVersion: 1,
       sets: [{ ...BASE, floor: true }, { ...CHOSEN, floor: false }],
+      oversightGraceSeconds: 900,
     });
+  });
+
+  it('carries the fleet\'s current grace period in every rules message', async () => {
+    oversightGraceSeconds = 120;
+    aTrierarch(MAC);
+    aRequest(SCOUT);
+
+    await pass();
+
+    expect(JSON.parse(fleet.state.sent[0]?.payload ?? '{}')).toMatchObject({ oversightGraceSeconds: 120 });
   });
 
   it.each([
@@ -218,7 +234,7 @@ describe('guard rules delivery', () => {
     await pass();
 
     const [message] = fleet.state.sent;
-    expect(trierarchGuardRulesMessageSchema.parse(JSON.parse(message?.payload ?? '{}')).sets).toEqual([{ ...BASE, floor: true }]);
+    expect(rulesMessageSchema.parse(JSON.parse(message?.payload ?? '{}')).sets).toEqual([{ ...BASE, floor: true }]);
   });
 
   it('reuses the pinned rule sets after a give-back and resolves again for new settings', async () => {

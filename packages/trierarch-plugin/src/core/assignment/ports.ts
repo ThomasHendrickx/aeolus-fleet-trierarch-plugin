@@ -7,6 +7,7 @@ export type ResolvedGuardSet = Readonly<TrierarchGuardRulesMessage['sets'][numbe
 
 export interface AssignmentGuard {
   readonly floor: readonly string[];
+  readonly oversightGraceSeconds: number;
   readonly definitions: readonly GuardRuleDefinition[];
   readonly isReadFailed: boolean;
 }

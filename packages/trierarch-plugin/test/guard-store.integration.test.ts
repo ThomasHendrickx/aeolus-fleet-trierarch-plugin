@@ -11,7 +11,7 @@ import { createReadGuardCatalogue, createRefreshGuardCatalogue } from '../src/co
 const FLEET: FleetId = 'flt_01m3tb1zgr5h2ffee12xnch8sv';
 const OTHER: FleetId = 'flt_01m3tb1zgr5h2ffee12xnch8zz';
 const repository = { repository: 'fleet/rules', folder: 'guard', access: 'private' } as const;
-const configuration = { version: 1, repositories: [repository], floor: ['base'], secrets: [{ name: 'fleet/rules', value: 'test-token' }] };
+const configuration = { version: 1, repositories: [repository], floor: ['base'], oversightGraceSeconds: 600, secrets: [{ name: 'fleet/rules', value: 'test-token' }] };
 const snapshot = { repository: 'fleet/rules', folder: 'guard', commit: 'commit-one', files: [{ file: 'guard/base.yaml', blob: 'blob-one', result: ok({ name: 'base', rules: {} }) }] };
 let databaseUrl: string;
 const clients: PrismaClient[] = [];
@@ -30,7 +30,7 @@ describe('guard storage in Postgres', () => {
     await first.save(FLEET, snapshot);
     const restarted = store();
     expect(await restarted.readConfiguration(FLEET)).toEqual(configuration);
-    expect(await restarted.readConfiguration(OTHER)).toEqual({ version: 0, repositories: [], floor: [], secrets: [] });
+    expect(await restarted.readConfiguration(OTHER)).toEqual({ version: 0, repositories: [], floor: [], oversightGraceSeconds: 900, secrets: [] });
     expect(await restarted.read(FLEET, repository)).toEqual(snapshot);
     expect(await restarted.read(OTHER, repository)).toBeUndefined();
     expect(await restarted.read(FLEET, { ...repository, folder: 'other' })).toBeUndefined();
@@ -48,7 +48,7 @@ describe('guard storage in Postgres', () => {
       },
       validation: { read: () => err('unexpected validation') },
     });
-    const input = { version: 1, repositories: [repository], floor: [] };
+    const input = { version: 1, repositories: [repository], floor: [], oversightGraceSeconds: 900 };
     await refresh(FLEET, input);
     const restarted = store();
     const failure = await restarted.readFailure(FLEET, repository);
@@ -99,7 +99,7 @@ describe('guard storage in Postgres', () => {
     const client = clients[0];
     if (client === undefined) { throw new Error('missing test client'); }
     await createPrismaFleetForgetter(client).forget(FLEET);
-    expect(await first.readConfiguration(FLEET)).toEqual({ version: 0, repositories: [], floor: [], secrets: [] });
+    expect(await first.readConfiguration(FLEET)).toEqual({ version: 0, repositories: [], floor: [], oversightGraceSeconds: 900, secrets: [] });
     expect(await first.read(FLEET, repository)).toBeUndefined();
     expect(await client.guardSecret.count({ where: { fleetId: FLEET } })).toBe(0);
   });

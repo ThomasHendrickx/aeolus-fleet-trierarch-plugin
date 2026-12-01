@@ -44,10 +44,10 @@ export function createPrismaGuardStore(db: PrismaClient): GuardConfigurations & 
         db.guardConfiguration.findUnique({ where: { fleetId } }),
         db.guardSecret.findMany({ where: { fleetId }, select: { name: true, value: true } }),
       ], { isolationLevel: 'RepeatableRead' });
-      return row === null ? EMPTY_GUARD_CONFIGURATION : { version: row.version, repositories: repositoriesSchema.parse(row.repositories), floor: row.floor, secrets };
+      return row === null ? EMPTY_GUARD_CONFIGURATION : { version: row.version, repositories: repositoriesSchema.parse(row.repositories), floor: row.floor, oversightGraceSeconds: row.oversightGraceSeconds, secrets };
     },
     replace: (fleetId, { expectedVersion, configuration }) => db.$transaction(async (tx) => {
-      const data = { version: configuration.version, repositories: configuration.repositories.map((entry) => ({ ...entry })), floor: [...configuration.floor] };
+      const data = { version: configuration.version, repositories: configuration.repositories.map((entry) => ({ ...entry })), floor: [...configuration.floor], oversightGraceSeconds: configuration.oversightGraceSeconds };
       const moved = expectedVersion === 0
         ? await tx.guardConfiguration.createMany({ data: [{ fleetId, ...data }], skipDuplicates: true })
         : await tx.guardConfiguration.updateMany({ where: { fleetId, version: expectedVersion }, data });

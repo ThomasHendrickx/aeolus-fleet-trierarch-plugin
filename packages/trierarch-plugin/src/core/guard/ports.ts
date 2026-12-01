@@ -14,6 +14,8 @@ export interface GuardConfiguration {
   readonly version: number;
   readonly repositories: readonly GuardRepository[];
   readonly floor: readonly string[];
+  /** How long a trierarch may be out of reach of the fleet before it refuses the calls of ships with rules. */
+  readonly oversightGraceSeconds: number;
 }
 
 /** Validated by the shared common schema at the boundary, never an unvalidated YAML object. */

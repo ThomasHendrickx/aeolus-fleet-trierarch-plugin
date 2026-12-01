@@ -990,7 +990,7 @@ it('does not update stored guard snapshots on the five-minute timer', async () =
     const { address } = await started();
     await guard.replace(argo.fleetId, {
       expectedVersion: 0,
-      configuration: { version: 1, repositories: [repository], floor: [], secrets: [] },
+      configuration: { version: 1, repositories: [repository], floor: [], oversightGraceSeconds: 900, secrets: [] },
     });
     await guard.save(argo.fleetId, { repository: repository.repository, folder: repository.folder, commit: 'first', files: [] });
     const answer = await connectPlugin(address, { cookie, shipId, secret });
@@ -1029,7 +1029,7 @@ it('keeps stored guard rules when an operator update cannot read GitHub', async 
   try {
     const address = await connected();
     const origin = new URL(fleetUrl).origin;
-    const replacement = { expectedVersion: 0, repositories: [{ repository: 'org/policy', folder: 'rules', access: 'public' }], floor: ['base'], secrets: [], secretValues: {} };
+    const replacement = { expectedVersion: 0, repositories: [{ repository: 'org/policy', folder: 'rules', access: 'public' }], floor: ['base'], oversightGraceSeconds: 900, secrets: [], secretValues: {} };
     const replaced = await mutate(address, { procedure: 'guard.replace', cookie, origin, body: replacement });
     expect(replaced.status, await replaced.clone().text()).toBe(200);
     commit = 'second';

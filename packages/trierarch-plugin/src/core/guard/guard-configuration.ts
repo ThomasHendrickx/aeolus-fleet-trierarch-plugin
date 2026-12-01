@@ -15,9 +15,14 @@ export interface GuardReplacement extends Omit<GuardConfiguration, 'version'> {
   readonly secretValues: Readonly<Record<string, string>>;
 }
 
-export const EMPTY_GUARD_CONFIGURATION: StoredGuardConfiguration = { version: 0, repositories: [], floor: [], secrets: [] };
+/** Proposed default, until the guard design fixes one. */
+export const DEFAULT_OVERSIGHT_GRACE_SECONDS = 900;
+export const OVERSIGHT_GRACE_MIN_SECONDS = 30;
+export const OVERSIGHT_GRACE_MAX_SECONDS = 86_400;
+
+export const EMPTY_GUARD_CONFIGURATION: StoredGuardConfiguration = { version: 0, repositories: [], floor: [], oversightGraceSeconds: DEFAULT_OVERSIGHT_GRACE_SECONDS, secrets: [] };
 const TOKEN_MAX_BYTES = 8192;
-const invalid = () => refuse('INVALID_CONFIGURATION', 'Invalid guard configuration: repositories, floor and retained private tokens must be valid and unique');
+const invalid = () => refuse('INVALID_CONFIGURATION', 'Invalid guard configuration: repositories, floor, grace period and retained private tokens must be valid and unique');
 
 /** Whole replacement: an unavailable floor name remains configured; placement resolves it separately. */
 export function replaceGuardConfiguration(current: StoredGuardConfiguration, replacement: GuardReplacement): Result<StoredGuardConfiguration, DomainError<'VERSION_CONFLICT' | 'INVALID_CONFIGURATION'>> {
@@ -32,6 +37,9 @@ export function replaceGuardConfiguration(current: StoredGuardConfiguration, rep
   if (new Set(replacement.floor).size !== replacement.floor.length || replacement.floor.some((name) => !trierarchNameSchema.safeParse(name).success)) {
     return invalid();
   }
+  if (!Number.isInteger(replacement.oversightGraceSeconds) || replacement.oversightGraceSeconds < OVERSIGHT_GRACE_MIN_SECONDS || replacement.oversightGraceSeconds > OVERSIGHT_GRACE_MAX_SECONDS) {
+    return invalid();
+  }
   const privateNames = repositories.filter(({ access }) => access === 'private').map(({ repository }) => repository);
   if (new Set(replacement.secrets).size !== replacement.secrets.length || privateNames.length !== replacement.secrets.length || replacement.secrets.some((name) => !privateNames.includes(name)) || Object.keys(replacement.secretValues).some((name) => !replacement.secrets.includes(name))) {
     return invalid();
@@ -44,5 +52,5 @@ export function replaceGuardConfiguration(current: StoredGuardConfiguration, rep
     }
     secrets.push({ name, value });
   }
-  return ok({ version: current.version + 1, repositories: repositories.map(({ repository, folder, access }) => ({ repository, folder, access })), floor: [...replacement.floor], secrets });
+  return ok({ version: current.version + 1, repositories: repositories.map(({ repository, folder, access }) => ({ repository, folder, access })), floor: [...replacement.floor], oversightGraceSeconds: replacement.oversightGraceSeconds, secrets });
 }
