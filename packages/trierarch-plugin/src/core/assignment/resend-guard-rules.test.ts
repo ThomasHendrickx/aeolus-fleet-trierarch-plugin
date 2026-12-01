@@ -13,6 +13,7 @@ const LONG_AGO = new Date(NOW.getTime() - SILENT_AFTER_MS - 1);
 const MAC: ShipId = 'shp_01m3tbfspe96yf1rnr4ank9h2a';
 const SCOUT: ShipId = 'shp_01m3tbfspe96yf1rnr4ank9h3a';
 const LOOKOUT: ShipId = 'shp_01m3tbfspe96yf1rnr4ank9h3b';
+const PC: ShipId = 'shp_01m3tbfspe96yf1rnr4ank9h2b';
 const CONTENT_TYPE = 'application/vnd.aeolus.trierarch.guard-rules+json';
 
 const DETAILS: TrierarchReportDetails = {
@@ -165,5 +166,22 @@ describe('re-sending pinned guard rules with the grace period', () => {
 
     await expect(pass()).resolves.toEqual({ isOk: true, value: { resent: 1 } });
     expect(fleet.state.sent).toEqual([{ shipId: MAC, contentType: CONTENT_TYPE, payload: SCOUT_RULES, idempotencyKey: 'key-1' }]);
+  });
+
+  it('forgets a silent trierarch even when the pass stops at an earlier trierarch the fleet did not answer', async () => {
+    aTrierarch(MAC);
+    aTrierarch(PC);
+    aCrewedShip(SCOUT, { assignedTo: MAC, settingsVersion: 3, sets: [BASE] });
+    aCrewedShip(LOOKOUT, { assignedTo: PC, settingsVersion: 3, sets: [BASE] });
+    await pass();
+    reports(PC, { lastSeenAt: LONG_AGO });
+    reports(MAC, { lastSeenAt: RECENTLY, version: '0.61.0' });
+    fleet.state.sendRefusals.set(MAC, { code: 'UNAVAILABLE', message: 'The fleet did not answer' });
+    await expect(pass()).resolves.toMatchObject({ isOk: false, error: { kind: 'FLEET_UNAVAILABLE' } });
+    fleet.state.sendRefusals.delete(MAC);
+    reports(PC, { lastSeenAt: RECENTLY });
+
+    await expect(pass()).resolves.toEqual({ isOk: true, value: { resent: 2 } });
+    expect(fleet.state.sent.filter((each) => each.shipId === PC)).toHaveLength(2);
   });
 });
