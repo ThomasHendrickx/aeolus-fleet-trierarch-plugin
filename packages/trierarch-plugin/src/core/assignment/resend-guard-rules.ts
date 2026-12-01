@@ -49,14 +49,18 @@ export function createResendGuardRules(deps: {
       return unavailable(listed.error);
     }
     const now = deps.clock.now();
+    const trierarchs = listed.value.filter((ship) => ship.type === TRIERARCH_TYPE && ship.status !== 'retired');
+    const isSilentNow = (lastSeenAt: Date | null) => isSilent(lastSeenAt, { now, silentAfterMs: deps.silentAfterMs });
+    // Forget every silent trierarch first: a pass that stops early must not leave one remembered.
+    for (const trierarch of trierarchs) {
+      if (isSilentNow(trierarch.lastSeenAt)) {
+        deps.resent.delete(trierarch.shipId);
+      }
+    }
     let grace: number | undefined;
     let resent = 0;
-    for (const trierarch of listed.value) {
-      if (trierarch.type !== TRIERARCH_TYPE || trierarch.status === 'retired') {
-        continue;
-      }
-      if (isSilent(trierarch.lastSeenAt, { now, silentAfterMs: deps.silentAfterMs })) {
-        deps.resent.delete(trierarch.shipId);
+    for (const trierarch of trierarchs) {
+      if (isSilentNow(trierarch.lastSeenAt)) {
         continue;
       }
       const read = await deps.door.getShip(crew.crewToken, { shipId: trierarch.shipId });
