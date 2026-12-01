@@ -23,9 +23,9 @@ const DETAILS: TrierarchReportDetails = {
   orphans: [],
   version: '0.60.0',
 };
-const BASE: ResolvedGuardSet = { name: 'base', repository: 'fleet/rules', commit: 'a'.repeat(40), file: 'base.yaml', rules: { git: { deny: ['push'] } } };
+const BASE: ResolvedGuardSet = { name: 'base', repository: 'fleet/rules', commit: 'a'.repeat(40), file: 'base.yaml', floor: false, rules: { git: { deny: ['push'] } } };
 /** SCOUT's rules as the trierarch is to keep them: its pinned set for settings version 3 and the fleet's grace period. */
-const SCOUT_RULES = `{"fleetId":"${FLEET_ID}","pluginShipId":"${SHIP_ID}","shipId":"${SCOUT}","settingsVersion":3,"sets":[{"name":"base","repository":"fleet/rules","commit":"${'a'.repeat(40)}","file":"base.yaml","rules":{"git":{"deny":["push"]}}}],"oversightGraceSeconds":600}`;
+const SCOUT_RULES = `{"fleetId":"${FLEET_ID}","pluginShipId":"${SHIP_ID}","shipId":"${SCOUT}","settingsVersion":3,"sets":[{"name":"base","repository":"fleet/rules","commit":"${'a'.repeat(40)}","file":"base.yaml","floor":false,"rules":{"git":{"deny":["push"]}}}],"oversightGraceSeconds":600}`;
 
 let fleet: ReturnType<typeof fakePluginFleet>;
 let connections: ReturnType<typeof memoryConnectionStore>;
@@ -160,7 +160,7 @@ describe('re-sending pinned guard rules with the grace period', () => {
     aTrierarch(MAC);
     aCrewedShip(SCOUT, { assignedTo: MAC, settingsVersion: 3, sets: [BASE] });
     fleet.state.sendRefusals.set(MAC, { code: 'UNAVAILABLE', message: 'The fleet did not answer' });
-    await expect(pass()).resolves.toMatchObject({ isOk: false, error: { code: 'FLEET_UNAVAILABLE' } });
+    await expect(pass()).resolves.toMatchObject({ isOk: false, error: { kind: 'FLEET_UNAVAILABLE' } });
     fleet.state.sendRefusals.delete(MAC);
 
     await expect(pass()).resolves.toEqual({ isOk: true, value: { resent: 1 } });

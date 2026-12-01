@@ -56,6 +56,10 @@ On adding a repository or an operator update, GitHub supplies its default-branch
 
 Catalogue and assignment reads use the stored snapshots without contacting GitHub. Updates and replacements are serialized per fleet in the process; the database guards configuration replacement across processes. Repository reads run concurrently across repositories. This configuration path scales with configured repositories and rule files, independently of fleet ship and message counts.
 
+### Sending rules again
+
+Each pass, before assignment, sends each ship's pinned rules for its current settings version again, with the fleet's `oversightGraceSeconds`, to the trierarch its request is assigned to, when that trierarch reports a version other than the one this process last sent them at, or is back after this process saw it silent; a restart sends them to every trierarch once. A trierarch keeping rules without a grace period refuses their ship's guarded calls until rules with one arrive, and takes the same settings version and sets again to add it (guard design 7.6). Each send has a new idempotency key; a trierarch is remembered only once every send to it was taken, so a refused or unanswered one is sent again on the next pass. A ship with no rules pinned for its settings version gets nothing.
+
 ## Deployment
 
 A long-running Node process beside squadrons, with a small Postgres database of its own holding each fleet's connection, switch, enabled models, MCP configuration, guard configuration and snapshots, and usage history (it may share squadrons' Postgres server, in its own schema), on any VM or container host next to the server. Its database is a credential store: each fleet's MCP secret values and private guard repository tokens are readable to the service and its database administrators, its backups included, so protect its access and backups as the crew tokens it keeps. It needs no public address: only the web app's server and the fleet's API talk to it or it to them.
