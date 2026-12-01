@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { resolveGuardSets } from './resolve-guard-sets.js';
 
-const EMPTY = { floor: [], definitions: [], isReadFailed: false };
+const EMPTY = { floor: [], oversightGraceSeconds: 900, definitions: [], isReadFailed: false };
 
 describe('resolve guard sets', () => {
   it('identifies an unknown selected rule set', () => {

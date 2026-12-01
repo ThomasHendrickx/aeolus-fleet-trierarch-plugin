@@ -44,7 +44,7 @@ function setup() {
   };
 }
 
-const configuration = { version: 3, repositories: [{ ...repository, readCommit: 'commit-one' }], floor: ['base', 'missing'] };
+const configuration = { version: 3, repositories: [{ ...repository, readCommit: 'commit-one' }], floor: ['base', 'missing'], oversightGraceSeconds: 600 };
 
 describe('refreshing the guard catalogue', () => {
   it('answers exactly public metadata, retaining unavailable floor names and omitting rules', async () => {
@@ -52,7 +52,7 @@ describe('refreshing the guard catalogue', () => {
     await expect(refresh(FLEET_ID, configuration)).resolves.toEqual({
       version: 3, repositories: [{ ...repository, readCommit: 'commit-one' }],
       sets: [{ name: 'base', repository: 'fleet/rules', commit: 'commit-one', file: 'guard/base.yaml', rulesCount: 1 }],
-      errors: [], conflicts: [], floor: ['base', 'missing'],
+      errors: [], conflicts: [], floor: ['base', 'missing'], oversightGraceSeconds: 600,
     });
   });
 
@@ -187,7 +187,7 @@ describe('refreshing the guard catalogue', () => {
     state.contents.clear();
     state.change({ commit: 'commit-two', files: [{ file: 'guard/base.yaml', blob: 'one' }] });
     expect((await state.refresh(FLEET_ID, configuration)).errors).toEqual([{ repository: 'fleet/rules', file: 'guard/base.yaml', reason: 'invalid rules' }]);
-    expect(await state.refresh(FLEET_ID, { ...configuration, repositories: [] })).toEqual({ version: 3, repositories: [], sets: [], errors: [], conflicts: [], floor: ['base', 'missing'] });
+    expect(await state.refresh(FLEET_ID, { ...configuration, repositories: [] })).toEqual({ version: 3, repositories: [], sets: [], errors: [], conflicts: [], floor: ['base', 'missing'], oversightGraceSeconds: 600 });
   });
 
 });

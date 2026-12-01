@@ -20,24 +20,24 @@ function setup() {
         return Promise.resolve('replaced');
       },
     },
-    read: (_fleetId, input) => Promise.resolve({ catalogue: { version: input.version, repositories: input.repositories.map((repository) => ({ ...repository, readCommit: null })), floor: [...input.floor], sets: [], errors: storedFailure === undefined ? [] : [{ repository: input.repositories[0]?.repository ?? '', reason: storedFailure }], conflicts: [] }, definitions: [], isReadFailed: false }),
+    read: (_fleetId, input) => Promise.resolve({ catalogue: { version: input.version, repositories: input.repositories.map((repository) => ({ ...repository, readCommit: null })), floor: [...input.floor], oversightGraceSeconds: input.oversightGraceSeconds, sets: [], errors: storedFailure === undefined ? [] : [{ repository: input.repositories[0]?.repository ?? '', reason: storedFailure }], conflicts: [] }, definitions: [], isReadFailed: false }),
     refresh: (_fleetId, input) => {
       reads++;
       storedFailure = failure;
       updated.push(input.repositories.map(({ repository }) => repository));
-      return Promise.resolve({ catalogue: { version: input.version, repositories: input.repositories.map((repository) => ({ ...repository, readCommit: null })), floor: [...input.floor], sets: [], errors: failure === undefined ? [] : [{ repository: input.repositories[0]?.repository ?? '', reason: failure }], conflicts: [] }, definitions: [], isReadFailed: failure !== undefined });
+      return Promise.resolve({ catalogue: { version: input.version, repositories: input.repositories.map((repository) => ({ ...repository, readCommit: null })), floor: [...input.floor], oversightGraceSeconds: input.oversightGraceSeconds, sets: [], errors: failure === undefined ? [] : [{ repository: input.repositories[0]?.repository ?? '', reason: failure }], conflicts: [] }, definitions: [], isReadFailed: failure !== undefined });
     },
   });
   return { guard, updated, fail: (reason: string) => { failure = reason; }, reads: () => reads, conflict: () => { isConflicting = true; } };
 }
-const replacement = { expectedVersion: 0, repositories: [{ repository: 'fleet/rules', folder: '', access: 'private' }] as const, floor: ['base'], secrets: ['fleet/rules'], secretValues: { 'fleet/rules': 'test-token' } };
+const replacement = { expectedVersion: 0, repositories: [{ repository: 'fleet/rules', folder: '', access: 'private' }] as const, floor: ['base'], oversightGraceSeconds: 600, secrets: ['fleet/rules'], secretValues: { 'fleet/rules': 'test-token' } };
 
 describe('managing guard configuration', () => {
   it('reads exact catalogue metadata and refreshes immediately after replacement', async () => {
     const { guard, reads } = setup();
-    expect(await guard.get(FLEET_ID)).toEqual({ version: 0, repositories: [], floor: [], sets: [], errors: [], conflicts: [] });
+    expect(await guard.get(FLEET_ID)).toEqual({ version: 0, repositories: [], floor: [], oversightGraceSeconds: 900, sets: [], errors: [], conflicts: [] });
     expect(await guard.replace(FLEET_ID, replacement)).toMatchObject({ isOk: true, value: { version: 1 } });
-    expect(await guard.get(FLEET_ID)).toEqual({ version: 1, repositories: replacement.repositories.map((repository) => ({ ...repository, readCommit: null })), floor: ['base'], sets: [], errors: [], conflicts: [] });
+    expect(await guard.get(FLEET_ID)).toEqual({ version: 1, repositories: replacement.repositories.map((repository) => ({ ...repository, readCommit: null })), floor: ['base'], oversightGraceSeconds: 600, sets: [], errors: [], conflicts: [] });
     expect(reads()).toBe(1);
   });
 
