@@ -17,6 +17,7 @@ import { z } from 'zod';
 
 import type { Connect } from '../../core/connection/connect.js';
 import type { ReadConnection } from '../../core/connection/read-connection.js';
+import { OVERSIGHT_GRACE_MAX_SECONDS, OVERSIGHT_GRACE_MIN_SECONDS } from '../../core/guard/guard-configuration.js';
 import type { ManageGuardConfiguration } from '../../core/guard/manage-guard-configuration.js';
 import { GUARD_SCOPE } from '../../core/scopes/plugin-scopes.js';
 import type { InstallationConnect } from '../../core/installation/installation-connect.js';
@@ -227,6 +228,7 @@ const guardCatalogueOutputSchema = z.object({
   version: z.int().nonnegative(),
   repositories: z.array(guardRepositorySchema.extend({ readCommit: z.string().nullable() })),
   floor: z.array(z.string()),
+  oversightGraceSeconds: z.int(),
   sets: z.array(z.object({ name: z.string(), repository: z.string(), commit: z.string(), file: z.string(), rulesCount: z.int().nonnegative() })),
   errors: z.array(z.object({ repository: z.string(), file: z.string().optional(), reason: z.string() })),
   conflicts: z.array(z.object({ name: z.string(), repositories: z.array(z.string()) })),
@@ -494,6 +496,7 @@ export const trierarchPluginRouter = t.router({
           version: catalogue.version,
           repositories: catalogue.repositories.map(({ repository, folder, access, readCommit }) => ({ repository, folder, access, readCommit })),
           floor: [...catalogue.floor],
+          oversightGraceSeconds: catalogue.oversightGraceSeconds,
           sets: [...catalogue.sets],
           errors: [...catalogue.errors],
           conflicts: catalogue.conflicts.map(({ name, repositories }) => ({ name, repositories: [...repositories] })),
@@ -518,6 +521,7 @@ export const trierarchPluginRouter = t.router({
         expectedVersion: z.int().nonnegative(),
         repositories: z.array(guardRepositorySchema),
         floor: z.array(z.string()),
+        oversightGraceSeconds: z.int().min(OVERSIGHT_GRACE_MIN_SECONDS).max(OVERSIGHT_GRACE_MAX_SECONDS),
         secrets: z.array(z.string()),
         secretValues: z.record(z.string(), z.string()),
       }))

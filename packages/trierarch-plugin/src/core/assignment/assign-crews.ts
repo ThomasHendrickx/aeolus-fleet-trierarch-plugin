@@ -64,6 +64,7 @@ export function createAssignCrews(deps: {
       deps.guardAssignments.readPinnedFor(fleetId, requests),
     ]);
     let catalogue: ReturnType<ReadAssignmentGuard> | undefined;
+    const grace = async () => (await (catalogue ??= deps.readGuard(fleetId))).oversightGraceSeconds;
     const guardSelections = new Map<ShipId, Result<readonly ResolvedGuardSet[], GuardResolutionError>>();
     const byShip = new Map(requests.map((request) => [request.shipId, request]));
     for (const request of requests) {
@@ -106,7 +107,7 @@ export function createAssignCrews(deps: {
       const sent = await deps.door.send(crew.crewToken, {
         shipId: trierarchShipId,
         contentType: TRIERARCH_GUARD_RULES_CONTENT_TYPE,
-        payload: JSON.stringify({ fleetId, pluginShipId: crew.shipId, shipId, settingsVersion, sets }),
+        payload: JSON.stringify({ fleetId, pluginShipId: crew.shipId, shipId, settingsVersion, sets, oversightGraceSeconds: await grace() }),
         idempotencyKey,
       });
       if (!sent.isOk) {

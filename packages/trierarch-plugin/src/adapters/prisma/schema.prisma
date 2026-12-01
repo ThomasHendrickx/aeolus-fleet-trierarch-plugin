@@ -251,6 +251,7 @@ model GuardConfiguration {
   version Int
   repositories Json
   floor String[]
+  oversightGraceSeconds Int @default(900) @map("oversight_grace_seconds")
   @@map("guard_configurations")
 }
 

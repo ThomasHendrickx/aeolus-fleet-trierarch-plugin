@@ -194,7 +194,7 @@ export function createTrierarchPluginApp(options: {
   });
   const readGuard: ReadAssignmentGuard = async (fleetId) => {
     const { catalogue, definitions, isReadFailed } = await guard.readForAssignment(fleetId);
-    return { floor: catalogue.floor, definitions, isReadFailed };
+    return { floor: catalogue.floor, oversightGraceSeconds: catalogue.oversightGraceSeconds, definitions, isReadFailed };
   };
   const mcpConfigurations = createPrismaMcpConfigurations(prisma);
   const mcpDeliveries = createPrismaMcpDeliveries(prisma);

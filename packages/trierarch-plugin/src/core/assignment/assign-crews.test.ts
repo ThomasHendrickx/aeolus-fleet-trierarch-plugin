@@ -1,5 +1,6 @@
 import { trierarchGuardRulesMessageSchema, type ShipId, type TrierarchReportDetails } from '@aeolus-fleet/common';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 import { FLEET_ID, OTHER_ASSIGNEE, SHIP_ID, fakePluginFleet, memoryConnectionStore } from '../../../test/support/connection-fakes.js';
 import { memoryMcpConfigurations } from '../../../test/support/memory-mcp-configurations.js';
@@ -36,6 +37,8 @@ let configurations: ReturnType<typeof memoryMcpConfigurations>;
 let deliveries: ReturnType<typeof memoryMcpDeliveries>;
 const BASE: GuardRuleDefinition = { name: 'base', repository: 'fleet/rules', commit: 'a'.repeat(40), file: 'base.yaml', rules: { git: { deny: ['push'] } } };
 const CHOSEN: GuardRuleDefinition = { name: 'chosen', repository: 'fleet/rules', commit: 'b'.repeat(40), file: 'chosen.yaml', rules: { tools: { deny: ['web'] } } };
+/** The message as the trierarch is to read it: common's schema, taking the grace period the plugin adds. */
+const rulesMessageSchema = trierarchGuardRulesMessageSchema.extend({ oversightGraceSeconds: z.int() });
 let floor: string[];
 let oversightGraceSeconds: number;
 let isReadFailed: boolean;
@@ -151,12 +154,13 @@ describe('guard rules delivery', () => {
     expect(assignedTo(SCOUT)).toBe(LINUX);
     const [message] = fleet.state.sent;
     expect(message?.shipId).toBe(LINUX);
-    expect(trierarchGuardRulesMessageSchema.parse(JSON.parse(message?.payload ?? '{}'))).toEqual({
+    expect(rulesMessageSchema.parse(JSON.parse(message?.payload ?? '{}'))).toEqual({
       fleetId: FLEET_ID,
       pluginShipId: SHIP_ID,
       shipId: SCOUT,
       settingsVersion: 1,
       sets: [{ ...BASE, floor: true }, { ...CHOSEN, floor: false }],
+      oversightGraceSeconds: 900,
     });
   });
 
@@ -230,7 +234,7 @@ describe('guard rules delivery', () => {
     await pass();
 
     const [message] = fleet.state.sent;
-    expect(trierarchGuardRulesMessageSchema.parse(JSON.parse(message?.payload ?? '{}')).sets).toEqual([{ ...BASE, floor: true }]);
+    expect(rulesMessageSchema.parse(JSON.parse(message?.payload ?? '{}')).sets).toEqual([{ ...BASE, floor: true }]);
   });
 
   it('reuses the pinned rule sets after a give-back and resolves again for new settings', async () => {
