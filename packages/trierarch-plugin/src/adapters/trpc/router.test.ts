@@ -459,8 +459,8 @@ describe('guard configuration through the console router', () => {
   it('accepts a replacement without a grace period, as released consoles send it, and keeps the stored one', async () => {
     const guard = caller({ scopes: ['fleet:read', 'trierarch:guard'], origin: CONSOLE_ORIGIN }).guard;
     await guard.replace(replacement);
-    const { oversightGraceSeconds: _omitted, ...withoutGrace } = replacement;
-    await expect(guard.replace({ ...withoutGrace, expectedVersion: 1 })).resolves.toMatchObject({ version: 2, oversightGraceSeconds: 600 });
+    const { repositories, floor, secrets, secretValues } = replacement;
+    await expect(guard.replace({ expectedVersion: 1, repositories, floor, secrets, secretValues })).resolves.toMatchObject({ version: 2, oversightGraceSeconds: 600 });
   });
 
   it.each([29, 86401, 90.5])('refuses a grace period of %s seconds as a bad request', async (oversightGraceSeconds) => {
