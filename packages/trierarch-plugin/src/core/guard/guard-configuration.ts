@@ -9,7 +9,9 @@ export interface StoredGuardConfiguration extends GuardConfiguration {
   readonly secrets: readonly { readonly name: string; readonly value: string }[];
 }
 
-export interface GuardReplacement extends Omit<GuardConfiguration, 'version'> {
+export interface GuardReplacement extends Omit<GuardConfiguration, 'version' | 'oversightGraceSeconds'> {
+  /** Absent from released consoles: the stored grace period is kept then. */
+  readonly oversightGraceSeconds?: number;
   readonly expectedVersion: number;
   readonly secrets: readonly string[];
   readonly secretValues: Readonly<Record<string, string>>;
@@ -37,7 +39,8 @@ export function replaceGuardConfiguration(current: StoredGuardConfiguration, rep
   if (new Set(replacement.floor).size !== replacement.floor.length || replacement.floor.some((name) => !trierarchNameSchema.safeParse(name).success)) {
     return invalid();
   }
-  if (!Number.isInteger(replacement.oversightGraceSeconds) || replacement.oversightGraceSeconds < OVERSIGHT_GRACE_MIN_SECONDS || replacement.oversightGraceSeconds > OVERSIGHT_GRACE_MAX_SECONDS) {
+  const oversightGraceSeconds = replacement.oversightGraceSeconds ?? current.oversightGraceSeconds;
+  if (!Number.isInteger(oversightGraceSeconds) || oversightGraceSeconds < OVERSIGHT_GRACE_MIN_SECONDS || oversightGraceSeconds > OVERSIGHT_GRACE_MAX_SECONDS) {
     return invalid();
   }
   const privateNames = repositories.filter(({ access }) => access === 'private').map(({ repository }) => repository);
@@ -52,5 +55,5 @@ export function replaceGuardConfiguration(current: StoredGuardConfiguration, rep
     }
     secrets.push({ name, value });
   }
-  return ok({ version: current.version + 1, repositories: repositories.map(({ repository, folder, access }) => ({ repository, folder, access })), floor: [...replacement.floor], oversightGraceSeconds: replacement.oversightGraceSeconds, secrets });
+  return ok({ version: current.version + 1, repositories: repositories.map(({ repository, folder, access }) => ({ repository, folder, access })), floor: [...replacement.floor], oversightGraceSeconds, secrets });
 }
