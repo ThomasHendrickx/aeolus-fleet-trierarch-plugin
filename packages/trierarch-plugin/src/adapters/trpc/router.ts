@@ -521,7 +521,7 @@ export const trierarchPluginRouter = t.router({
         expectedVersion: z.int().nonnegative(),
         repositories: z.array(guardRepositorySchema),
         floor: z.array(z.string()),
-        oversightGraceSeconds: z.int().min(OVERSIGHT_GRACE_MIN_SECONDS).max(OVERSIGHT_GRACE_MAX_SECONDS),
+        oversightGraceSeconds: z.int().min(OVERSIGHT_GRACE_MIN_SECONDS).max(OVERSIGHT_GRACE_MAX_SECONDS).optional(),
         secrets: z.array(z.string()),
         secretValues: z.record(z.string(), z.string()),
       }))
