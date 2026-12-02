@@ -52,4 +52,10 @@ describe('replacing the guard configuration', () => {
     const current = { version: 1, repositories: [repository], floor: [], oversightGraceSeconds: 900, secrets: [{ name: 'fleet/rules', value: 'test-token' }] };
     expect(replaceGuardConfiguration(current, { expectedVersion: 1, repositories: [], floor: [], oversightGraceSeconds: 900, secrets: [], secretValues: {} })).toEqual({ isOk: true, value: { version: 2, repositories: [], floor: [], oversightGraceSeconds: 900, secrets: [] } });
   });
+
+  it('keeps the stored grace period when the replacement states none', () => {
+    const current = { version: 1, repositories: [repository], floor: [], oversightGraceSeconds: 1200, secrets: [{ name: 'fleet/rules', value: 'test-token' }] };
+    const { oversightGraceSeconds: _omitted, ...withoutGrace } = replacement;
+    expect(replaceGuardConfiguration(current, { ...withoutGrace, expectedVersion: 1 })).toMatchObject({ isOk: true, value: { version: 2, oversightGraceSeconds: 1200 } });
+  });
 });
