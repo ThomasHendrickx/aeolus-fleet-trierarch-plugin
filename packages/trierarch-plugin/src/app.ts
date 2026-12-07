@@ -9,6 +9,7 @@ import { createGithubGuardSource } from './adapters/github/guard-source.js';
 import { createPrismaGuardStore } from './adapters/prisma/guard-store.js';
 import { guardValidation } from './adapters/yaml/guard-validation.js';
 import { createManageGuardConfiguration } from './core/guard/manage-guard-configuration.js';
+import { createAnswerRuleSetsAsks } from './core/guard/answer-rule-sets-asks.js';
 import { createReadGuardCatalogue, createRefreshGuardCatalogue } from './core/guard/refresh-guard-catalogue.js';
 import { createFleetConsoleSessions } from './adapters/fleet/console-sessions.js';
 import { createOperatorFleet } from './adapters/fleet/operator-fleet.js';
@@ -385,6 +386,7 @@ export function createTrierarchPluginApp(options: {
   let assigning: NodeJS.Timeout | undefined;
   const keepUsage = createKeepUsage({ usage });
   const answerEnabledModelsAsk = createAnswerEnabledModelsAsks({ door, models, isServed });
+  const answerRuleSetsAsk = createAnswerRuleSetsAsks({ door, readGuard, isServed });
   const answerPings = createAnswerPings({
     connections,
     inbox: door.inbox,
@@ -402,8 +404,15 @@ export function createTrierarchPluginApp(options: {
       if (taken.kind !== 'notMcpConfiguration') {
         return { kind: 'answered' };
       }
-      return answerEnabledModelsAsk(crew, delivery).catch((error: unknown) => {
+      const answered = await answerEnabledModelsAsk(crew, delivery).catch((error: unknown) => {
         server.log.error({ err: error, fleet: crew.fleetId, senderShipId: delivery.senderShipId }, 'an enabled models ask could not be answered; the fleet hands it again');
+        throw error;
+      });
+      if (answered.kind !== 'notAsk') {
+        return answered;
+      }
+      return answerRuleSetsAsk(crew, delivery).catch((error: unknown) => {
+        server.log.error({ err: error, fleet: crew.fleetId, senderShipId: delivery.senderShipId }, 'a rule sets ask could not be answered; the fleet hands it again');
         throw error;
       });
     },
